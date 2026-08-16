@@ -1,0 +1,11 @@
+{
+  "name": "VIVA — Vision & Voice Intelligent Virtual Assistant",
+  "description": "Multimodal AI companion with real-time hand gesture recognition, voice commands, conversational AI, custom gesture training, macro builder, and safe Chrome extension browser control.",
+  "requestFramePermissions": [
+    "camera",
+    "microphone"
+  ],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
