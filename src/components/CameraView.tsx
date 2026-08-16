@@ -105,9 +105,8 @@ export const CameraView: React.FC<CameraViewProps> = ({
     }
     if (animFrameIdRef.current) {
       cancelAnimationFrame(animFrameIdRef.current);
+      animFrameIdRef.current = null;
     }
-    setIsCameraActive(false);
-    setCurrentGesture(null);
   }, []);
 
   useEffect(() => {

@@ -448,7 +448,7 @@ export default function App() {
   const handleGlobalGestureDetected = useCallback(
     (result: GestureDetectionResult) => {
       setCurrentGesture((prev) => {
-        if (prev && prev.gesture === result.gesture && prev.confidence === result.confidence) {
+        if (prev && prev.gesture === result.gesture) {
           return prev;
         }
         return result;
@@ -595,10 +595,10 @@ export default function App() {
             voiceState={voiceState}
             browserState={browserState}
             onVoiceToggle={handleVoiceToggle}
-            onSendChat={(text, isVoice) => handleSendMessage(text, isVoice)}
+            onSendChat={handleSendMessage}
             onExecuteCommand={handleExecuteBrowserCommand}
             onTriggerMacro={handleTriggerMacro}
-            onNavigateTab={(tab) => setActiveTab(tab)}
+            onNavigateTab={setActiveTab}
             onGestureDetected={handleGlobalGestureDetected}
             appContext={appContext}
             setAppContext={setAppContext}

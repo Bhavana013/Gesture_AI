@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback, useRef } from 'react';
+import React, { useState, useEffect, useCallback, useRef, useMemo } from 'react';
 import {
   GestureDetectionResult,
   VivaVoiceState,
@@ -59,21 +59,27 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 }) => {
   const [pointCoords, setPointCoords] = useState<{ x: number; y: number } | undefined>(undefined);
   const [gazeVector, setGazeVector] = useState<{ pitch: number; yaw: number; roll: number } | undefined>(undefined);
-  const [lookTarget, setLookTarget] = useState<LookGestureTarget | null>(null);
   const [mediaPlaying, setMediaPlaying] = useState(false);
   const [quickInput, setQuickInput] = useState('');
 
   const lastProcessedGestureTimestampRef = useRef<number>(0);
+  const lastProcessedGestureTypeRef = useRef<string>('');
   const onExecuteCommandRef = useRef(onExecuteCommand);
   onExecuteCommandRef.current = onExecuteCommand;
   const onTriggerMacroRef = useRef(onTriggerMacro);
   onTriggerMacroRef.current = onTriggerMacro;
 
-  // Evaluate Look + Gesture multimodal target in real time with value guards
+  // Evaluate Look + Gesture multimodal target as a pure derived memoized value
+  const lookTarget = useMemo(() => {
+    if (!pointCoords && !gazeVector) return null;
+    return resolveLookAndGestureTarget(pointCoords, gazeVector);
+  }, [pointCoords, gazeVector]);
+
   const handlePointCoordinates = useCallback((coords: { x: number; y: number } | undefined) => {
     setPointCoords((prev) => {
       if (!coords && !prev) return prev;
-      if (coords && prev && Math.abs(coords.x - prev.x) < 0.01 && Math.abs(coords.y - prev.y) < 0.01) {
+      if (!coords && prev) return undefined;
+      if (coords && prev && Math.abs(coords.x - prev.x) < 0.05 && Math.abs(coords.y - prev.y) < 0.05) {
         return prev;
       }
       return coords;
@@ -84,9 +90,9 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     setGazeVector((prev) => {
       if (
         prev &&
-        Math.abs(prev.pitch - gaze.pitch) < 0.02 &&
-        Math.abs(prev.yaw - gaze.yaw) < 0.02 &&
-        Math.abs(prev.roll - gaze.roll) < 0.02
+        Math.abs(prev.pitch - gaze.pitch) < 0.08 &&
+        Math.abs(prev.yaw - gaze.yaw) < 0.08 &&
+        Math.abs(prev.roll - gaze.roll) < 0.08
       ) {
         return prev;
       }
@@ -94,34 +100,24 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     });
   }, []);
 
-  useEffect(() => {
-    if (pointCoords || gazeVector) {
-      const target = resolveLookAndGestureTarget(pointCoords, gazeVector);
-      setLookTarget((prev) => {
-        if (!target && !prev) return prev;
-        if (target && prev && target.targetId === prev.targetId && target.confidence === prev.confidence) {
-          return prev;
-        }
-        return target;
-      });
-    } else {
-      setLookTarget((prev) => (prev === null ? prev : null));
-    }
-  }, [pointCoords, gazeVector]);
-
-  // Context-aware gesture reaction guarded by unique gesture timestamp
+  // Context-aware gesture reaction guarded by cooldown and timestamp
   useEffect(() => {
     if (!currentGesture) return;
 
-    const gestureTimestamp = currentGesture.timestamp || 0;
-    if (gestureTimestamp && gestureTimestamp === lastProcessedGestureTimestampRef.current) {
+    const now = Date.now();
+    const gestureTimestamp = currentGesture.timestamp || now;
+    const { gesture } = currentGesture;
+
+    // Cooldown check (min 1500ms between gesture executions or must be a distinct gesture change)
+    if (
+      now - lastProcessedGestureTimestampRef.current < 1500 &&
+      lastProcessedGestureTypeRef.current === gesture
+    ) {
       return;
     }
-    if (gestureTimestamp) {
-      lastProcessedGestureTimestampRef.current = gestureTimestamp;
-    }
 
-    const { gesture } = currentGesture;
+    lastProcessedGestureTimestampRef.current = now;
+    lastProcessedGestureTypeRef.current = gesture;
 
     if (appContext.mode === 'video_player') {
       if (gesture === 'open_palm') {
